@@ -79,6 +79,34 @@ main .wrap { padding-block: 16px 48px; }
 .crow .time { font-family: var(--mono); font-size: 13px; margin-left: 6px; }
 .crow .chapnow { font-size: 13px; color: #CFCBBF; margin-left: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
 .crow .rate { font-family: var(--mono); font-size: 12px; width: 46px; }
+/* próxima aula (lote 12, #202): botão DENTRO do contêiner do player, então aparece também em tela cheia (a tela cheia é a do contêiner).
+   Entra junto com o cartão «Na próxima aula» e fica depois do fim. Mora na faixa livre do cartão: à direita, alinhado com a linha
+   «A seguir», acima dela e da barra de controles. Em tela cheia a tela pode não ser 16:9: --pw/--ph = tamanho da imagem dentro dela. */
+.nextup { position: absolute; right: 6.25%; bottom: 96px; bottom: max(96px, 14%); max-width: min(76%, 40em); min-height: 44px; overflow: hidden;
+  display: flex; align-items: center; gap: .6em; padding: .5em .95em .5em 1.05em; border: 0; border-radius: var(--r);
+  background: var(--accent); color: var(--accent-fg); font-size: var(--nu-min, 15px); line-height: 1.1; white-space: nowrap; text-align: left;
+  box-shadow: 0 8px 30px rgba(0,0,0,.55); animation: nu-in .3s ease-out both; }
+.nextup:hover { filter: brightness(1.08); }
+.nextup:focus-visible { outline-color: #F1EDE2; }
+.nextup svg { width: 1em; height: 1em; fill: currentColor; flex: none; }
+.nextup .nu-k { font-family: var(--mono); font-size: .74em; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; flex: none; }
+.nextup .nu-t { font-family: var(--display); font-weight: 800; font-size: 1.3em; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+@keyframes nu-in { from { opacity: 0; transform: translateY(8px); } }
+.player:fullscreen { --pw: min(100vw, 177.778vh); --ph: min(100vh, 56.25vw); }
+.player:fullscreen .nextup { right: calc((100vw - var(--pw)) / 2 + var(--pw) * .0625); bottom: max(96px, calc((100vh - var(--ph)) / 2 + var(--ph) * .14)); font-size: clamp(var(--nu-min, 15px), calc(var(--ph) * .019), 30px); }
+/* tela cheia EM PÉ (celular, tablet): a imagem fica no meio da tela, com faixa preta de sobra → o botão desce para logo abaixo da imagem e não cobre o cartão */
+@media (max-aspect-ratio: 1/1) { .player:fullscreen .nextup { bottom: max(96px, calc((100vh - var(--ph)) / 2 - 12px - max(56px, 3.6em))); } }
+/* tela pequena (celular em tela cheia — aí a página tem a largura do aparelho —, em pé ou deitado; janela muito estreita): duas linhas,
+   «Próxima aula ▸» em cima e o título INTEIRO embaixo; o botão fica mais estreito e cobre menos do cartão */
+@media (max-width: 600px), (pointer: coarse) and (max-height: 500px) {
+  .nextup { display: block; max-width: 87.5%; }
+  .nextup .nu-k, .nextup svg { display: inline-block; vertical-align: middle; }
+  .nextup svg { margin-left: .5em; }
+  .nextup .nu-t { display: block; margin-top: .22em; }
+}
+@media (pointer: coarse) { .nextup { --nu-min: 20px; min-height: 56px; } }  /* toque: alvo maior */
+@media (pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 500px) { .nextup { --nu-min: 17px; } }
+@media (prefers-reduced-motion: reduce) { .nextup { animation: none; } }
 
 .lhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin: 14px 0 4px; }
 .lhead .n { font-family: var(--stencil); font-weight: 900; font-size: 18px; letter-spacing: .1em; color: var(--accent-text); }
@@ -196,11 +224,12 @@ main .wrap { padding-block: 16px 48px; }
     <div class="grid">
       <section style="min-width:0">
         <div class="player" id="player">
-          <video id="vA" playsinline preload="metadata"></video>
-          <video id="vB" playsinline preload="auto" class="off" muted></video>
+          <video id="vA" playsinline preload="metadata" controlslist="nofullscreen"></video>
+          <video id="vB" playsinline preload="auto" class="off" muted controlslist="nofullscreen"></video>
           <div class="poster" id="poster"></div>
           <button class="big" id="bigplay" aria-label="Assistir"><span><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span></button>
           <div class="msg" id="pmsg" hidden></div>
+          <button class="nextup" id="nextup" type="button" aria-keyshortcuts="N" hidden><span class="nu-k">Próxima aula</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span class="nu-t" id="nextupT"></span></button>
           <div class="ctrl" id="ctrl" hidden>
             <div class="scrub" id="scrub" role="slider" aria-label="Posição na aula" tabindex="0" aria-valuemin="0">
               <div class="rail"></div><div class="buf" id="buf"></div><div class="fill" id="fill"></div><div id="ticks"></div><div id="nmarks"></div><div class="knob" id="knob"></div>
@@ -213,7 +242,7 @@ main .wrap { padding-block: 16px 48px; }
               <span class="time" id="time">0:00 / 0:00</span>
               <span class="chapnow" id="chapnow"></span>
               <button class="rate" id="bRate" aria-label="Velocidade">1×</button>
-              <button id="bFull" aria-label="Tela cheia"><svg viewBox="0 0 24 24"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg></button>
+              <button id="bFull" aria-label="Tela cheia" aria-keyshortcuts="F" title="Tela cheia (tecla F ou duplo clique no vídeo)"><svg viewBox="0 0 24 24"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg></button>
             </div>
           </div>
         </div>
@@ -316,8 +345,14 @@ main .wrap { padding-block: 16px 48px; }
 
   // ---------------- player (partes da cópia de revisão) ----------------
   const P = (() => {
-    const A = $("#vA"), B = $("#vB"), box = $("#player");
+    const A = $("#vA"), B = $("#vB"), box = $("#player"), nu = $("#nextup");
     let lesson = null, parts = [], offs = [], curp = 0, act = A, nxt = B, rate = 1, wantPlay = false, idleT = 0, dragging = false;
+    let nextL = null, nuAt = 0, nuT = -1e4, ptr = "mouse", dn = [false, false];  // próxima aula (lote 12, #202): aula seguinte, segundo em que o botão entra, hora do último uso, tipo do ponteiro, os 2 últimos apertos foram no vídeo?
+    // tela cheia (lote 12): a do CONTÊINER (#player), com os controles e o «Próxima aula» por cima do vídeo. Safari antigo só tem a API com
+    // prefixo webkit; o iPhone não tem tela cheia de elemento: lá vai a tela cheia nativa do vídeo, e o botão aparece fora dela, ao terminar
+    const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+    const quiet = r => { if (r && r.catch) r.catch(() => {}); };
+    const exitFull = () => { try { quiet((document.exitFullscreen || document.webkitExitFullscreen).call(document)); } catch {} };
     const RATES = [1, 1.25, 1.5, 2];
     const partAt = t => { let i = 0; for (let k = 0; k < offs.length; k++) if (t >= offs[k] - 0.01) i = k; return i; };
     const time = () => lesson ? (offs[curp] || 0) + (act.currentTime || 0) : 0;
@@ -338,7 +373,12 @@ main .wrap { padding-block: 16px 48px; }
     function doPlay() { wantPlay = true; const p = act.play(); if (p) p.catch(() => {}); }
     function pause() { wantPlay = false; act.pause(); }
     function ended() {
-      if (curp + 1 >= parts.length) { wantPlay = false; paintIcon(); return; }
+      if (curp + 1 >= parts.length) {
+        wantPlay = false; paintIcon(); nextUp(time());
+        // tela cheia do próprio <video> (iPhone; menu do navegador): o botão não aparece por cima do vídeo → sai dela para o botão aparecer
+        if (nextL) try { if (fsEl() === act) exitFull(); else if (act.webkitDisplayingFullscreen) act.webkitExitFullscreen(); } catch {}
+        return;
+      }
       curp++; const old = act; act = nxt; nxt = old;
       if (act.dataset.src !== parts[curp][0]) setSrc(act, curp);
       act.currentTime = 0; show(act); old.pause(); act.muted = false; old.muted = true; doPlay(); preloadNext();
@@ -358,14 +398,31 @@ main .wrap { padding-block: 16px 48px; }
       let ch = ""; for (const [ct, title] of lesson.chapters) if (ct <= t + 0.1) ch = title;
       $("#chapnow").textContent = ch;
       if (!composing) setAt(t);
+      nextUp(t);
+    }
+    // próxima aula: o botão aparece nos segundos finais (quando entra o cartão «Na próxima aula») e fica depois que o vídeo termina;
+    // some se voltar o vídeo. Nunca sobre a capa (antes de dar play) e nunca na última aula (não há seguinte).
+    function nextUp(t) {
+      const on = !!nextL && !$("#ctrl").hidden && (t >= nuAt - 0.1 || (act.ended && curp + 1 >= parts.length));
+      if (nu.hidden !== on) return;
+      nu.hidden = !on;
+      if (on) new Image().src = nextL.thumb;  // a capa da aula seguinte já fica carregada para a troca
     }
     function load(l, t) {
       pause(); lesson = l; parts = l.parts; offs = []; let acc = 0; for (const p of parts) { offs.push(acc); acc += p[1]; }
       curp = 0; act = A; nxt = B; show(A);
+      A.muted = false; B.muted = true;  // a aula anterior pode ter terminado no vídeo B (nº par de partes), com o A mudo: sem isto a aula nova tocava sem som
       for (const v of [A, B]) { v.removeAttribute("src"); delete v.dataset.src; v.load(); }
       $("#poster").style.backgroundImage = `url('${l.thumb}')`; $("#poster").hidden = false; $("#ctrl").hidden = true; $("#pmsg").hidden = true;
       const ticks = $("#ticks"); ticks.textContent = "";
       for (const [ct] of l.chapters) if (ct > 1 && ct < l.dur - 1) ticks.append(h("span", { class: "tick", style: `left:${ct / l.dur * 100}%` }));
+      // próxima aula: entra junto com o cartão «Na próxima aula» (o último capítulo da aula); sem esse capítulo, ou com ele fora do
+      // fim do vídeo (página gerada de uma montagem mais nova que o vídeo publicado), entra nos últimos 5 s.
+      // A seguinte é a primeira COM vídeo depois desta (aula ainda em renderização fica de fora); sem nenhuma, não há botão
+      nextL = L.slice(L.indexOf(l) + 1).find(x => x.parts.length) || null; nu.hidden = true;
+      const lc = l.chapters[l.chapters.length - 1];
+      nuAt = lc && /pr[oó]xima aula/i.test(lc[1]) && lc[0] > l.dur - 15 && lc[0] < l.dur - 1 ? lc[0] : l.dur - 5;
+      if (nextL) { $("#nextupT").textContent = `${nextL.n} · ${nextL.short || nextL.title}`; nu.setAttribute("aria-label", `Próxima aula: ${nextL.n} · ${nextL.title}`); nu.title = `${nu.getAttribute("aria-label")} (tecla N)`; }
       if (!parts.length) { $("#bigplay").hidden = true; $("#pmsg").hidden = false; $("#pmsg").textContent = "Vídeo desta aula em renderização. Capítulos e roteiro já podem ser conferidos."; return; }
       $("#bigplay").hidden = false;
       const start = t || 0; curp = partAt(start); setSrc(A, curp);
@@ -373,11 +430,28 @@ main .wrap { padding-block: 16px 48px; }
       paint(start);
     }
     $("#bigplay").onclick = () => { reveal(); doPlay(); preloadNext(); };
+    // «Próxima aula»: abre a aula seguinte da lista JÁ TOCANDO. A tela cheia é a do contêiner (#player), que não sai do lugar → continua
+    // em tela cheia. route() é chamado na hora (não espera o hashchange) para o play() acontecer dentro do gesto do clique/toque.
+    // A capa da aula nova fica na tela até o vídeo começar (em vez de tela preta enquanto carrega), já com os controles à mão.
+    nu.onclick = () => {
+      if (!nextL) return;
+      nuT = performance.now(); location.hash = `aula-${nextL.n}`; route();
+      // (garantia: a seguinte sempre tem vídeo) aula sem vídeo: capa + aviso de renderização, fora da tela cheia (lá não haveria o que assistir)
+      if (!parts.length) { if (fsEl()) exitFull(); return; }
+      reveal(); $("#poster").hidden = false; act.addEventListener("playing", () => { $("#poster").hidden = true; }, { once: true });
+      doPlay(); preloadNext();
+    };
     $("#bPlay").onclick = () => act.paused ? doPlay() : pause();
     $("#bBack").onclick = () => seek(time() - 5);
     $("#bFwd").onclick = () => seek(time() + 5);
     $("#bRate").onclick = () => { rate = RATES[(RATES.indexOf(rate) + 1) % RATES.length]; A.playbackRate = B.playbackRate = rate; $("#bRate").textContent = `${String(rate).replace(".", ",")}×`; };
-    $("#bFull").onclick = () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else if (box.requestFullscreen) box.requestFullscreen().catch(() => {}); };
+    const toggleFull = () => {
+      if (fsEl()) { exitFull(); return; }
+      const req = (document.fullscreenEnabled || document.webkitFullscreenEnabled) && (box.requestFullscreen || box.webkitRequestFullscreen);
+      if (req) { try { quiet(req.call(box)); } catch {} }
+      else if (act.webkitEnterFullscreen && parts.length) { try { act.webkitEnterFullscreen(); } catch {} }  // iPhone: tela cheia nativa do vídeo
+    };
+    $("#bFull").onclick = toggleFull;
     const sc = $("#scrub"), tip = $("#tip");
     const tAt = e => { const r = sc.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * dur(); };
     sc.addEventListener("pointerdown", e => { dragging = true; sc.setPointerCapture(e.pointerId); paint(tAt(e)); });
@@ -386,9 +460,25 @@ main .wrap { padding-block: 16px 48px; }
     sc.addEventListener("pointerup", e => { if (dragging) { dragging = false; seek(tAt(e)); } });
     const wake = () => { box.classList.remove("idle"); clearTimeout(idleT); idleT = setTimeout(() => { if (!act.paused) box.classList.add("idle"); }, 2600); };
     box.addEventListener("pointermove", wake);
-    box.addEventListener("click", e => { if (e.target === A || e.target === B) act.paused ? doPlay() : pause(); });
+    // clique «no vídeo»: o próprio vídeo, ou a capa enquanto ela está por cima dele com os controles à vista (aula aberta pelo «Próxima aula», carregando).
+    // nuT: o 2º clique de um duplo clique no botão «Próxima aula» cairia no vídeo e pausaria/tiraria da tela cheia a aula que acabou de abrir.
+    const onVid = e => (e.target === A || e.target === B || (e.target.id === "poster" && !$("#ctrl").hidden)) && performance.now() - nuT > 700;
+    box.addEventListener("click", e => { if (onVid(e)) act.paused ? doPlay() : pause(); });
+    // tela cheia do contêiner também por duplo clique no vídeo (mouse) e pela tecla F (abaixo). Só vale se os DOIS cliques foram no
+    // vídeo: o duplo clique que começa num botão por cima dele (o play grande, que some no 1º clique) termina no vídeo, mas não pede tela cheia
+    box.addEventListener("pointerdown", e => { ptr = e.pointerType; dn = [dn[1], e.target === A || e.target === B || e.target.id === "poster"]; });
+    box.addEventListener("dblclick", e => { if (onVid(e) && ptr !== "touch" && dn[0]) toggleFull(); });
     document.addEventListener("keydown", e => {
       const tag = document.activeElement?.tagName || "";
+      // Esc sai da tela cheia: quem faz isso é o próprio navegador; aqui só uma garantia para quando a tecla chega à página
+      if (e.key === "Escape" && fsEl()) { exitFull(); return; }
+      // F (tela cheia) e N (aula seguinte, só enquanto o botão «Próxima aula» está na tela) valem também com o foco num botão do player;
+      // nunca ao digitar, com Ctrl/Alt/Cmd (Ctrl+F é a busca do navegador) ou com uma janela aberta por cima
+      if (lesson && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && !/INPUT|TEXTAREA|SELECT/.test(tag) && $("#dzm").hidden && $("#ghm").hidden) {
+        const k = (e.key || "").toLowerCase();
+        if (k === "f" && (parts.length || fsEl())) { e.preventDefault(); toggleFull(); return; }
+        if (k === "n" && !nu.hidden) { e.preventDefault(); nu.click(); return; }
+      }
       if (!lesson || /INPUT|TEXTAREA|SELECT|BUTTON/.test(tag)) return;
       if (e.key === " " || e.key === "k") { e.preventDefault(); $("#ctrl").hidden ? $("#bigplay").click() : (act.paused ? doPlay() : pause()); }
       else if (e.key === "ArrowLeft") seek(time() - 5); else if (e.key === "ArrowRight") seek(time() + 5);
