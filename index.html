@@ -79,6 +79,15 @@ main .wrap { padding-block: 16px 48px; }
 .crow .time { font-family: var(--mono); font-size: 13px; margin-left: 6px; }
 .crow .chapnow { font-size: 13px; color: #CFCBBF; margin-left: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
 .crow .rate { font-family: var(--mono); font-size: 12px; width: 46px; }
+.crow .qual { font-family: var(--mono); font-size: 12px; min-width: 50px; position: relative; }
+.crow .qual sup { font-size: 8px; background: #FD7933; color: #1F011E; border-radius: 2px; padding: 0 2px; margin-left: 2px; font-weight: 700; }
+.qmenu { position: absolute; right: 12px; bottom: 52px; background: rgba(28,28,28,.94); border-radius: 8px; padding: 6px 0; min-width: 190px; z-index: 5; box-shadow: 0 4px 18px rgba(0,0,0,.45); }
+.qmenu .qh { font-size: 12px; color: #A8A49A; padding: 4px 14px 6px; }
+.qmenu button { display: flex; justify-content: space-between; align-items: center; width: 100%; background: none; border: 0; color: #F1EDE2; font: inherit; font-size: 13px; padding: 7px 14px; cursor: pointer; text-align: left; }
+.qmenu button:hover { background: rgba(241,237,226,.12); }
+.qmenu button[aria-checked="true"]::before { content: "✓"; margin-right: 8px; }
+.qmenu button[aria-checked="false"]::before { content: ""; display: inline-block; width: 1em; margin-right: 8px; }
+.qmenu small { color: #A8A49A; margin-left: auto; padding-left: 12px; }
 /* próxima aula (lote 12, #202): botão DENTRO do contêiner do player, então aparece também em tela cheia (a tela cheia é a do contêiner).
    Entra junto com o cartão «Na próxima aula» e fica depois do fim. Mora na faixa livre do cartão: à direita, alinhado com a linha
    «A seguir», acima dela e da barra de controles. Em tela cheia a tela pode não ser 16:9: --pw/--ph = tamanho da imagem dentro dela. */
@@ -231,6 +240,10 @@ main .wrap { padding-block: 16px 48px; }
           <button class="big" id="bigplay" aria-label="Assistir"><span><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span></button>
           <div class="msg" id="pmsg" hidden></div>
           <button class="nextup" id="nextup" type="button" aria-keyshortcuts="N" hidden><span class="nu-k">Próxima aula</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span class="nu-t" id="nextupT"></span></button>
+          <div class="qmenu" id="qmenu" role="menu" hidden>
+            <div class="qh">Qualidade</div>
+            <button role="menuitemradio" data-q="4k" aria-checked="false">Alta <small>4K · 2160p</small></button>
+            <button role="menuitemradio" data-q="hd" aria-checked="true">Média <small>Full HD · 1080p</small></button>          </div>
           <div class="ctrl" id="ctrl" hidden>
             <div class="scrub" id="scrub" role="slider" aria-label="Posição na aula" tabindex="0" aria-valuemin="0">
               <div class="rail"></div><div class="buf" id="buf"></div><div class="fill" id="fill"></div><div id="ticks"></div><div id="nmarks"></div><div class="knob" id="knob"></div>
@@ -243,6 +256,7 @@ main .wrap { padding-block: 16px 48px; }
               <span class="time" id="time">0:00 / 0:00</span>
               <span class="chapnow" id="chapnow"></span>
               <button class="rate" id="bRate" aria-label="Velocidade">1×</button>
+              <button class="qual" id="bQual" aria-label="Qualidade" aria-haspopup="menu" title="Qualidade" hidden>1080p</button>
               <button id="bFull" aria-label="Tela cheia" aria-keyshortcuts="F" title="Tela cheia (tecla F ou duplo clique no vídeo)"><svg viewBox="0 0 24 24"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg></button>
             </div>
           </div>
@@ -251,7 +265,6 @@ main .wrap { padding-block: 16px 48px; }
           <span class="mod" id="lmod"></span>
           <span class="n" id="lnum"></span>
           <h1 id="ltitle"></h1>
-          <a class="btn dl4k" id="b4k" hidden target="_blank" rel="noopener">Baixar em 4K</a>
           <div class="nav2"><button class="btn" id="bPrev">← Anterior</button><button class="btn" id="bNext">Próxima →</button></div>
         </div>
         <div class="tabs" role="tablist">
@@ -349,6 +362,9 @@ main .wrap { padding-block: 16px 48px; }
   const P = (() => {
     const A = $("#vA"), B = $("#vB"), box = $("#player"), nu = $("#nextup");
     let lesson = null, parts = [], offs = [], curp = 0, act = A, nxt = B, rate = 1, wantPlay = false, idleT = 0, dragging = false;
+    // qualidade: a escolhida antes; senão 1080p
+    const QLAB = { "4k": "4K", hd: "1080p" };
+    let q = store.get("cf-q", "hd"); if (!QLAB[q]) q = "hd";
     let nextL = null, nuAt = 0, nuT = -1e4, ptr = "mouse", dn = [false, false];  // próxima aula (lote 12, #202): aula seguinte, segundo em que o botão entra, hora do último uso, tipo do ponteiro, os 2 últimos apertos foram no vídeo?
     // tela cheia (lote 12): a do CONTÊINER (#player), com os controles e o «Próxima aula» por cima do vídeo. Safari antigo só tem a API com
     // prefixo webkit; o iPhone não tem tela cheia de elemento: lá vai a tela cheia nativa do vídeo, e o botão aparece fora dela, ao terminar
@@ -411,7 +427,7 @@ main .wrap { padding-block: 16px 48px; }
       if (on) new Image().src = nextL.thumb;  // a capa da aula seguinte já fica carregada para a troca
     }
     function load(l, t) {
-      pause(); lesson = l; parts = l.parts; offs = []; let acc = 0; for (const p of parts) { offs.push(acc); acc += p[1]; }
+      pause(); lesson = l; setParts(); paintQ();
       curp = 0; act = A; nxt = B; show(A);
       A.muted = false; B.muted = true;  // a aula anterior pode ter terminado no vídeo B (nº par de partes), com o A mudo: sem isto a aula nova tocava sem som
       for (const v of [A, B]) { v.removeAttribute("src"); delete v.dataset.src; v.load(); }
@@ -446,6 +462,39 @@ main .wrap { padding-block: 16px 48px; }
     $("#bPlay").onclick = () => act.paused ? doPlay() : pause();
     $("#bBack").onclick = () => seek(time() - 5);
     $("#bFwd").onclick = () => seek(time() + 5);
+    // qualidade (como no YouTube): 1080p = cópia de revisão em partes; 4K = o arquivo 4K da aula (release «4k»), inteiro.
+    // A escolha fica guardada; a troca mantém o ponto e o play/pausa. Aula sem 4K publicado toca em 1080p e o botão some.
+    const qEf = () => !lesson || !lesson.parts.length ? "hd" : q === "4k" && !lesson.k4 ? "hd" : q;  // a que esta aula tem de fato
+    function setParts() {
+      const e = qEf();
+      parts = !lesson.parts.length ? [] : e === "4k" ? [[lesson.k4, lesson.dur]] : lesson.parts;
+      offs = []; let acc = 0; for (const p of parts) { offs.push(acc); acc += p[1]; }
+    }
+    function paintQ() {
+      const has = !!(lesson && lesson.parts.length), b = $("#bQual"), e = qEf();
+      b.hidden = !has; b.innerHTML = e === "4k" ? "4K<sup>HD</sup>" : QLAB[e];
+      for (const it of $("#qmenu").querySelectorAll("button")) {
+        it.setAttribute("aria-checked", String(it.dataset.q === e));
+        it.hidden = it.dataset.q === "4k" && !(lesson && lesson.k4);
+      }
+      if (!has) $("#qmenu").hidden = true;
+    }
+    function setQ(nq) {
+      $("#qmenu").hidden = true;
+      if (nq === q || !lesson) return;
+      q = nq; store.set("cf-q", q);
+      if ($("#ctrl").hidden) { load(lesson, time()); return; }  // ainda na capa: só recarrega
+      const t = time(), was = !act.paused || wantPlay;
+      act.pause(); setParts(); paintQ();
+      for (const v of [A, B]) { v.removeAttribute("src"); delete v.dataset.src; v.load(); }
+      act = A; nxt = B; show(A); A.muted = false; B.muted = true;
+      curp = partAt(t); setSrc(A, curp);
+      A.addEventListener("loadedmetadata", () => { A.currentTime = t - offs[curp]; if (was) doPlay(); }, { once: true });
+      paint(t);
+    }
+    $("#bQual").onclick = e => { e.stopPropagation(); $("#qmenu").hidden = !$("#qmenu").hidden; };
+    for (const it of $("#qmenu").querySelectorAll("button")) it.onclick = e => { e.stopPropagation(); setQ(it.dataset.q); };
+    document.addEventListener("click", e => { if (!e.target.closest("#qmenu")) $("#qmenu").hidden = true; });
     $("#bRate").onclick = () => { rate = RATES[(RATES.indexOf(rate) + 1) % RATES.length]; A.playbackRate = B.playbackRate = rate; $("#bRate").textContent = `${String(rate).replace(".", ",")}×`; };
     const toggleFull = () => {
       if (fsEl()) { exitFull(); return; }
@@ -672,10 +721,6 @@ main .wrap { padding-block: 16px 48px; }
       cur = l; store.set("cf-last", l.id);
       $("#lmod").textContent = `${modNum(l.mod)} · ${MOD[l.mod].name}`;
       $("#lnum").textContent = `AULA ${l.n}`; $("#ltitle").textContent = l.title;
-      // lote 13: arquivo 4K da aula (release «4k» do GitHub) para conferir com calma; só aparece quando o 4K desta aula foi publicado
-      const k4 = $("#b4k");
-      if (l.k4) { k4.href = l.k4; k4.textContent = `Baixar em 4K · ${String(l.k4_gb).replace(".", ",")} GB`; k4.title = "Aula em 4K (3840×2160), arquivo MP4"; k4.hidden = false; }
-      else { k4.hidden = true; k4.removeAttribute("href"); }
       $("#atAula").textContent = `Aula ${l.n}`;
       $("#bPrev").disabled = L.indexOf(l) === 0; $("#bNext").disabled = L.indexOf(l) === L.length - 1;
       document.title = `Aula ${l.n} · Conferência MotoHard`;
